@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<!-- Copyright 2026 dacert · SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>yunque G2P</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff; --fg: #1d1d1f; --muted: #6b6b70; --line: #e3e3e6; --card: #f7f7f8;
+    --accent: #c2410c; --accent-fg: #ffffff; --code: #f0f0f2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111113; --fg: #ececee; --muted: #9b9ba1; --line: #2c2c31; --card: #19191c;
+      --accent: #f97316; --accent-fg: #111113; --code: #222226;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 60rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .3rem; }
+  p { margin: .3rem 0; }
+  a { color: var(--accent); }
+  .muted { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-top: 1.25rem; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
+  label.title { display: block; font-weight: 600; margin: .2rem 0 .4rem; }
+  textarea { width: 100%; min-height: 5.5rem; resize: vertical; padding: .6rem; font: inherit;
+             color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  fieldset { border: 0; padding: 0; margin: .9rem 0 0; }
+  legend { font-weight: 600; margin-bottom: .3rem; }
+  .opts { display: flex; flex-wrap: wrap; gap: .4rem .9rem; }
+  .opts label { cursor: pointer; }
+  button { margin-top: 1rem; width: 100%; padding: .65rem; font: inherit; font-weight: 600;
+           border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-fg); cursor: pointer; }
+  button:disabled { opacity: .55; cursor: progress; }
+  #out { min-height: 5.5rem; padding: .6rem; border: 1px solid var(--line); border-radius: 8px;
+         background: var(--bg); font-size: 1.1rem; white-space: pre-wrap; word-break: break-word; }
+  .row { display: flex; justify-content: space-between; align-items: center; }
+  .copy { width: auto; margin: 0; padding: .2rem .6rem; font-size: .8rem; background: var(--code); color: var(--fg); }
+  table { width: 100%; border-collapse: collapse; margin-top: .9rem; font-size: .95rem; }
+  th, td { text-align: left; padding: .3rem .4rem; border-bottom: 1px solid var(--line); }
+  td code { background: var(--code); padding: .05rem .3rem; border-radius: 4px; }
+  #status { margin-top: .6rem; font-size: .9rem; color: var(--muted); min-height: 1.3rem; }
+  .examples { margin-top: 1.5rem; }
+  .examples button { width: auto; margin: .3rem .4rem 0 0; padding: .35rem .7rem; font-weight: 400;
+                     background: var(--card); color: var(--fg); border: 1px solid var(--line); }
+  footer { margin-top: 2rem; font-size: .85rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>yunque G2P</h1>
+  <p>Grapheme-to-phoneme for Spanish and English, with canonical IPA or
+    <a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro-82M</a> notation output.
+    Model: <a href="https://huggingface.co/dacert/yunque-g2p">dacert/yunque-g2p</a> ·
+    package: <a href="https://github.com/dacert/yunque-g2p">yunque-g2p</a>.</p>
+  <p class="muted">The model runs in your browser with ONNX Runtime Web (about 67 MB, downloaded
+    once). Write numbers, abbreviations and symbols out in words: the text is not normalised.</p>
+
+  <div class="grid">
+    <div class="card">
+      <label class="title" for="text">Text</label>
+      <textarea id="text" maxlength="500" placeholder="Type a sentence in Spanish or English"></textarea>
+      <fieldset>
+        <legend>Dialect</legend>
+        <div class="opts">
+          <label><input type="radio" name="dialect" value="es-ES" checked> Spanish (Spain) · es-ES</label>
+          <label><input type="radio" name="dialect" value="es-419"> Spanish (Latin America) · es-419</label>
+          <label><input type="radio" name="dialect" value="en-US"> English (US) · en-US</label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Output</legend>
+        <div class="opts">
+          <label><input type="radio" name="fmt" value="kokoro" checked> Kokoro notation</label>
+          <label><input type="radio" name="fmt" value="ipa"> Canonical IPA</label>
+        </div>
+      </fieldset>
+      <button id="go" disabled>Loading model…</button>
+      <div id="status" role="status"></div>
+    </div>
+    <div class="card">
+      <div class="row"><label class="title">Phonemes (sentence)</label>
+        <button class="copy" id="copy" type="button">Copy</button></div>
+      <div id="out" aria-live="polite"></div>
+      <table id="words" hidden>
+        <thead><tr><th>Word</th><th>Model output</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="examples">
+    <strong>Examples</strong><br>
+    <button type="button" data-text="¿Dónde está la estación de tren más cercana?" data-dialect="es-ES" data-fmt="kokoro">¿Dónde está la estación…? · es-ES · Kokoro</button>
+    <button type="button" data-text="El cielo de la ciudad cambia con la llegada del invierno." data-dialect="es-419" data-fmt="ipa">El cielo de la ciudad… · es-419 · IPA</button>
+    <button type="button" data-text="I have read the record, and I will record it again." data-dialect="en-US" data-fmt="kokoro">I have read the record… · en-US · Kokoro</button>
+    <button type="button" data-text="The weather in the mountains changed overnight." data-dialect="en-US" data-fmt="ipa">The weather in the mountains… · en-US · IPA</button>
+  </div>
+
+  <footer>
+    The sentence output applies sentence assembly (cross-word sound changes in Spanish, function
+    words and some heteronyms in English); the table shows the model's output for each isolated
+    word. Apache-2.0. The model was trained on data derived from the CMU Pronouncing Dictionary
+    (BSD-2-Clause), among others: see the model's
+    <a href="https://huggingface.co/dacert/yunque-g2p/blob/main/NOTICE">NOTICE</a>.
+  </footer>
+</main>
+
+<script type="module">
+  import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.mjs";
+  import { Model, loadTables, phonemize } from "./yunque.mjs";
+
+  // Pinned model revision: the page and the model change together.
+  const REPO = "https://huggingface.co/dacert/yunque-g2p/resolve/641f681f57848e80ee0f653a15518325fe0ac9aa";
+  ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
+
+  const $ = (id) => document.getElementById(id);
+  const go = $("go"), out = $("out"), status = $("status");
+  let model, tables;
+
+  async function fetchBytes(url, label) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${label}: HTTP ${res.status}`);
+    const total = Number(res.headers.get("content-length")) || 0;
+    const reader = res.body.getReader();
+    const chunks = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.length;
+      status.textContent = `Downloading ${label}… ${(got / 1e6).toFixed(1)}` +
+        (total ? ` / ${(total / 1e6).toFixed(1)} MB` : " MB");
+    }
+    const bytes = new Uint8Array(got);
+    let off = 0;
+    for (const c of chunks) { bytes.set(c, off); off += c.length; }
+    return bytes;
+  }
+
+  async function load() {
+    const text = (p) => fetch(p).then((r) => r.text());
+    const [vocab, config, ov, het, at] = await Promise.all([
+      fetch(`${REPO}/vocab.json`).then((r) => r.json()),
+      fetch(`${REPO}/config.json`).then((r) => r.json()),
+      text("data/overrides.tsv"), text("data/en_heteronyms.tsv"), text("data/es_atonic.txt"),
+    ]);
+    tables = loadTables(ov, het, at);
+    const encoder = await fetchBytes(`${REPO}/encoder.onnx`, "encoder");
+    const decoder = await fetchBytes(`${REPO}/decoder.onnx`, "decoder");
+    status.textContent = "Starting the model…";
+    model = await Model.create(ort, { encoder, decoder, vocab, config });
+    status.textContent = "Ready.";
+    go.disabled = false;
+    go.textContent = "Phonemize";
+  }
+
+  function choice(name) { return document.querySelector(`input[name="${name}"]:checked`).value; }
+  function set(name, value) { document.querySelector(`input[name="${name}"][value="${value}"]`).checked = true; }
+
+  async function run() {
+    const text = $("text").value.trim().slice(0, 500);
+    const tbody = $("words").querySelector("tbody");
+    tbody.replaceChildren();
+    if (!text || !model) { out.textContent = ""; $("words").hidden = true; return; }
+    go.disabled = true;
+    const t0 = performance.now();
+    try {
+      const r = await phonemize(model, tables, text, choice("dialect"), choice("fmt"));
+      out.textContent = r.sentence;
+      r.words.forEach((w, i) => {
+        const tr = document.createElement("tr");
+        const a = document.createElement("td"); a.textContent = w;
+        const b = document.createElement("td"); const c = document.createElement("code");
+        c.textContent = r.prons[i]; b.append(c); tr.append(a, b); tbody.append(tr);
+      });
+      $("words").hidden = !r.words.length;
+      status.textContent = `${r.words.length} words in ${Math.round(performance.now() - t0)} ms.`;
+    } catch (e) {
+      status.textContent = `Error: ${e.message}`;
+    } finally {
+      go.disabled = false;
+    }
+  }
+
+  go.addEventListener("click", run);
+  $("text").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) run();
+  });
+  $("copy").addEventListener("click", () => navigator.clipboard.writeText(out.textContent));
+  document.querySelectorAll(".examples button").forEach((b) => b.addEventListener("click", () => {
+    $("text").value = b.dataset.text;
+    set("dialect", b.dataset.dialect);
+    set("fmt", b.dataset.fmt);
+    run();
+  }));
+
+  load().catch((e) => { status.textContent = `Could not load the model: ${e.message}`; go.textContent = "Unavailable"; });
+</script>
+</body>
+</html>

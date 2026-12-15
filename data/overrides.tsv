@@ -1,0 +1,12 @@
+# Our own sentence-assembly exceptions (not copied from any source).
+lang	dialect	word	ipa	kokoro	reason
+es	*	jazz	ˈʝas	ʝˈas	Spanish adaptation (RAE: "yas")
+es	*	software	ˈsof.weɾ	sˈofweɾ	English loanword, usual adaptation
+es	*	hardware	ˈxaɾ.weɾ	xˈaɾweɾ	English loanword, usual adaptation
+es	*	show	ˈt͡ʃow	ʧˈoʊ	English loanword, usual adaptation
+es	*	pizza	ˈpit.sa	pˈitsa	Italian loanword
+es	*	hobby	ˈxo.bi	xˈoβi	English loanword, usual adaptation
+es	*	rock	ˈrok	rˈok	English loanword
+es	*	blues	ˈblus	blˈus	English loanword
+es	es-ES	texas	ˈtek.sas	tˈeksas	usual in Spain (es-419 keeps "Téjas")
+en	*	remarkable	ɹəˈmɑɹ.kə.bəl	ɹəmˈɑɹkəbᵊl	variant with ə in the first syllable
